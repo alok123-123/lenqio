@@ -98,7 +98,7 @@ function EntryForm({kind,customers,entries,customer,onClose,onSaved}:{kind:strin
  async function submit(e:FormEvent){e.preventDefault();setError('');try{
   const paise=toPaise(amount);if(kind==='udhaar'&&!noDeadline)validateDueDate(dueDate);if(isNew){textField(name,80);phone(mobile)}else if(!existing)throw new Error('selectCustomer');
   if(kind==='payment'&&paise>currentBalance)throw new Error('overpayment');
-  if(!confirm){setConfirm(true);return}if(needsWarning&&!warningReviewed)throw new Error('overdueReviewRequired');
+  if(!confirm){if(kind==='udhaar'&&!isNew&&existing){setBusy(true);const value=await api('network-score?customer_id='+encodeURIComponent(existing.id));setNetworkResult({id:existing.id,value})}setConfirm(true);return}if(needsWarning&&!warningReviewed)throw new Error('overdueReviewRequired');
   setBusy(true);let id=customerId;
   if(isNew){if(!createdCustomer.current){const result=await api('customers',{name,phone:mobile,language:lang,consent:false});createdCustomer.current=result.id}id=createdCustomer.current!}
   await api('entries',{kind,amount,customer_id:id,note,...(kind==='udhaar'?{due_date:noDeadline?null:dueDate}:{}),idempotency:key.current});onSaved();
