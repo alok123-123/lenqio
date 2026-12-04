@@ -28,3 +28,13 @@ This file is updated with actual validation results at subsequent stages.
 - Android dependency compatibility was aligned with Expo SDK 55. TypeScript passed; Metro produced the Android Hermes bundle. No device execution or APK claim.
 - PostgreSQL hosting, SMS provider configuration and real-device QA remain external setup tasks.
 
+
+## Stages 4–6 — Saved customers, dues, portal and payments
+
+- New-customer name/mobile and udhaar are one guided flow; existing customers show saved numbers and balances. Statements support reversals and CSV export.
+- Added independent-language customer portal, Supabase phone verification, expiring/revocable account links, disputes, due amount and payment history.
+- Added Razorpay payment-link preparation, exact raw-body webhook HMAC verification, provider-side captured-payment lookup, one-open-payment constraints, idempotent settlement and reconciliation holds. Provider requests are mocked in tests; no real payment was performed.
+- Customer and merchant views refresh server balances periodically. A verified settlement adds one repayment to the shared ledger.
+- Eighteen automated tests passed, including PostgreSQL portal phone scope, revoked links, duplicate webhook prevention and overpayment reconciliation.
+- Private Sites deployment deliberately leaves external customer links and payment collection disabled. Activate these on the Express/PostgreSQL stack only after provider setup and end-to-end tests.
+

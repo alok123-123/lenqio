@@ -7,7 +7,7 @@ const now=()=>new Date().toISOString();
 export const digest=async(token:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(v=>v.toString(16).padStart(2,'0')).join('');
 function language(value:unknown){return languages.some(([code])=>code===value)?String(value):'en'}
 function assert(value:unknown,status:number,key:string):asserts value {if(!value)throw new HttpError(status,key)}
-export async function handleApi(req:Request,db:Database,identity:string|null,portalPhone:string|null=null){
+export async function handleApi(req:Request,db:Database,identity:string|null,portalPhone:string|null=null,options:{portalEnabled?:boolean;paymentsEnabled?:boolean}={}){
  try {
  const url=new URL(req.url),path=url.pathname,method=req.method;
  if(method!=='GET'){
@@ -31,7 +31,7 @@ export async function handleApi(req:Request,db:Database,identity:string|null,por
  const limit=await db.one('SELECT hits FROM request_limits WHERE bucket=?',[bucket]);assert(limit&&limit.hits<=180,429,'rateLimited');
  const shop=await db.one('SELECT * FROM shops WHERE owner=?',[identity]);
  if(path==='/api/state'&&method==='GET'){
- return json({shop,identity,customers:shop?await db.all('SELECT c.*,COALESCE(SUM(l.delta),0) AS balance,MAX(l.created_at) AS last_activity FROM customers c LEFT JOIN ledger_entries l ON l.customer_id=c.id AND l.shop_id=c.shop_id WHERE c.shop_id=? GROUP BY c.id ORDER BY c.name',[shop.id]):[],entries:shop?await db.all('SELECT l.*,c.name,c.phone FROM ledger_entries l JOIN customers c ON c.id=l.customer_id WHERE l.shop_id=? ORDER BY l.created_at DESC,l.id DESC',[shop.id]):[],integrations:{payments:false,whatsapp:false,otp:false}});
+ return json({shop,identity,customers:shop?await db.all('SELECT c.*,COALESCE(SUM(l.delta),0) AS balance,MAX(l.created_at) AS last_activity FROM customers c LEFT JOIN ledger_entries l ON l.customer_id=c.id AND l.shop_id=c.shop_id WHERE c.shop_id=? GROUP BY c.id ORDER BY c.name',[shop.id]):[],entries:shop?await db.all('SELECT l.*,c.name,c.phone FROM ledger_entries l JOIN customers c ON c.id=l.customer_id WHERE l.shop_id=? ORDER BY l.created_at DESC,l.id DESC',[shop.id]):[],payments:shop&&options.paymentsEnabled?await db.all('SELECT p.*,c.name FROM payments p JOIN customers c ON c.id=p.customer_id WHERE p.shop_id=? ORDER BY p.created_at DESC',[shop.id]):[],integrations:{payments:!!options.paymentsEnabled,whatsapp:false,otp:!!options.portalEnabled}});
  }
  if(path==='/api/shop'&&(method==='POST'||method==='PUT')){
   const name=textField(body.name,80),mobile=phone(body.phone),lang=language(body.language);
@@ -62,8 +62,12 @@ export async function handleApi(req:Request,db:Database,identity:string|null,por
  }
  if(path==='/api/portal-links'&&method==='POST'){
   const customer=await db.one('SELECT id FROM customers WHERE id=? AND shop_id=?',[body.customer_id,shop.id]);assert(customer,404,'notFound');
-  // No link is issued until external phone authentication is configured and tested.
-  throw new HttpError(503,'portalNotConfigured');
+  if(!options.portalEnabled)throw new HttpError(503,'portalNotConfigured');
+  await db.run('UPDATE portal_links SET revoked=1 WHERE customer_id=? AND shop_id=?',[customer.id,shop.id]);
+  if(body.revoke===true)return json({ok:true});
+  const token=id().replaceAll('-','')+id().replaceAll('-','');const expires=new Date(Date.now()+86400000).toISOString();
+  await db.run('INSERT INTO portal_links(id,shop_id,customer_id,token_hash,expires_at) VALUES(?,?,?,?,?)',[id(),shop.id,customer.id,await digest(token),expires]);
+  return json({url:url.origin+'/portal#'+token,expires_at:expires});
  }
  if(path==='/api/disputes'&&method==='GET')return json(await db.all('SELECT d.*,c.name FROM disputes d JOIN customers c ON c.id=d.customer_id WHERE d.shop_id=? ORDER BY d.created_at DESC',[shop.id]));
  if(path==='/api/payments'||path==='/api/reminders')throw new HttpError(503,'providerNotConfigured');
