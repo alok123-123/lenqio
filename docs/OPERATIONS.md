@@ -21,7 +21,7 @@ Open the printed Vite URL. This preview uses an **in-memory QA database and expl
 
 ## PostgreSQL and Express
 
-1. Create a PostgreSQL database. As a migration administrator with rights to create security-definer functions and bypass forced RLS, apply `backend/migrations/001_initial.sql`, `002_portal_payments.sql`, and `003_notifications.sql` in order. These are initial schema migrations; never reapply or silently edit applied SQL.
+1. Create a PostgreSQL database. As a migration administrator with rights to create security-definer functions and bypass forced RLS, apply `backend/migrations/001_initial.sql` through `005_network_score.sql` in order. Never reapply or silently edit applied SQL. Existing installations append only the new migrations.
 2. Create separate restricted login roles: `jodo_api`, `jodo_webhook`, `jodo_notification`. Supply unique passwords through your secret manager. None may have `SUPERUSER`, `BYPASSRLS`, schema creation, or ownership of application tables/functions. Do not connect the API as the migration administrator.
 3. Grant only the following access (the role passwords are deliberately not part of these examples):
 
@@ -48,6 +48,8 @@ GRANT EXECUTE ON FUNCTION claim_notification(),finish_notification(TEXT,TEXT,TEX
 The API sets a transaction-local identity before ordinary database access; forced RLS and server checks isolate shops. Financial mutation is an integer-paise insert protected by immutable history, linked reversal validation and balance triggers. Security-definer portal functions are narrow entry points that require both a hashed limited link and a server-verified phone. Keep their ownership and execute grants as shown; no application role gets generic elevated table access.
 
 ## Customer links and payments
+
+New udhaar suggests an editable 30-day due date. A deadline lasts through the end of that India calendar day; it becomes overdue the next day. Repayments clear oldest recorded udhaar first, and linked reversals recalculate remaining overdue amounts. Older entries keep a null deadline and are not retrospectively labelled overdue. Shared network scores have separate customer permissions and configuration; see [NETWORK-SCORE.md](NETWORK-SCORE.md).
 
 - A merchant opens a customer and chooses Share customer account. Links last 24 hours; issuing a new link revokes older ones. Customers verify their saved mobile number independently of the merchant and select their own language. The fragment token is removed from the URL after opening and retained only in that browser session. Bearer sessions use session storage on web and SecureStore on Android.
 - Configure a Razorpay account, Test Mode keys and a webhook secret. Subscribe the HTTPS `/api/webhooks/razorpay` route to `payment_link.paid` (the code also tolerates `payment.captured` events without treating unmatched events as credits). `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` and the separate webhook database role are required.

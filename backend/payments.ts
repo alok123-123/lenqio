@@ -1,3 +1,4 @@
+import {networkConfigured,networkSubjectHash,type NetworkConfig} from './network-score.ts';
 import type {PoolClient} from 'pg';
 import {HttpError,json,digest} from './api.ts';
 export type GatewayConfig={keyId:string;keySecret:string;webhookSecret:string};
@@ -17,11 +18,18 @@ export async function verifiedCapturedPayment(config:GatewayConfig,raw:string,si
  const link=event.payload?.payment_link?.entity?.id||null;
  return {paymentId:payment.id,orderId:payment.order_id||null,linkId:link,amount:payment.amount,eventType:event.event};
 }
-export async function portalRequest(request:Request,client:PoolClient,verifiedPhone:string|null,config:GatewayConfig|null){
+export async function portalRequest(request:Request,client:PoolClient,verifiedPhone:string|null,config:GatewayConfig|null,network:NetworkConfig|null=null){
  try{
   if(!verifiedPhone)throw new HttpError(401,'verifyPhone');const token=request.headers.get('x-portal-token')||'';if(token.length<32||token.length>200)throw new HttpError(401,'linkExpired');const hash=await digest(token);
   const result=await client.query('SELECT portal_snapshot($1,$2) AS data',[hash,verifiedPhone.replace(/^91/,'')]);const account=result.rows[0]?.data;if(!account)throw new HttpError(403,'linkExpired');
   const path=new URL(request.url).pathname;
+  if(path==='/api/portal/network'){
+   if(!networkConfigured(network))return json({enabled:false,contribute:false,can_view:false});
+   const mobile=verifiedPhone.replace(/^91/,'');
+   if(request.method==='POST'){const values=await request.json() as any;if(typeof values.contribute!=='boolean'||typeof values.can_view!=='boolean')throw new HttpError(400,'invalidRequest');await client.query('SELECT set_network_permissions($1,$2,$3,$4,$5)',[hash,mobile,await networkSubjectHash(mobile,network!.identitySecret),values.contribute,values.can_view]);}
+   else if(request.method!=='GET')throw new HttpError(405,'invalidRequest');
+   const permissions=await client.query('SELECT network_permissions_for_portal($1,$2) AS data',[hash,mobile]);return json({enabled:true,...permissions.rows[0]?.data});
+  }
   if(path==='/api/portal'&&request.method==='GET')return json({...account,paymentsEnabled:!!config});
   if(!request.headers.get('content-type')?.startsWith('application/json'))throw new HttpError(415,'invalidRequest');const body=await request.json() as any;
   if(path==='/api/portal/disputes'&&request.method==='POST'){if(typeof body.message!=='string'||!body.message.trim()||body.message.length>1000)throw new HttpError(400,'fieldInvalid');await client.query('SELECT portal_dispute($1,$2,$3,$4)',[hash,verifiedPhone.replace(/^91/,''),crypto.randomUUID(),body.message.trim()]);return json({ok:true})}

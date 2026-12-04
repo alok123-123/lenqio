@@ -1,1 +1,1 @@
-{"extends":"expo/tsconfig.base","compilerOptions":{"strict":true,"resolveJsonModule":true},"include":["**/*.ts","**/*.tsx","../shared/**/*.ts","../shared/**/*.json"]}
+{"extends":"expo/tsconfig.base","compilerOptions":{"strict":true,"resolveJsonModule":true,"allowImportingTsExtensions":true},"include":["**/*.ts","**/*.tsx","../shared/**/*.ts","../shared/**/*.json"]}

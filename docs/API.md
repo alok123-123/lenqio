@@ -5,6 +5,7 @@ Merchant requests require an authenticated Sites visitor (private hosting) or se
 | Route | Purpose |
 |---|---|
 | `GET /api/state` | Current shop, customers with dues, entries and capability flags |
+| `GET /api/network-score?customer_id=...` | Customer-authorised cross-shop summary; never raw other-shop entries |
 | `POST /api/shop` | Create/update own shop: name, phone, language |
 | `POST /api/customers` | Save name, phone, preferred language and message consent |
 | `PUT /api/customers` | Update own customer details by ID |
@@ -19,13 +20,16 @@ Merchant requests require an authenticated Sites visitor (private hosting) or se
 | `GET /api/portal` | Customer account via bearer verified phone + X-Portal-Token |
 | `POST /api/portal/disputes` | Submit a scoped dispute |
 | `POST /api/portal/payments` | Reserve/create payment link; body request_id is stable across retries |
+| `GET/POST /api/portal/network` | Verified customer reads/updates contribution and viewing permissions |
 | `POST /api/webhooks/razorpay` | Signed payment callback; no browser success credit |
 | `GET/POST /api/webhooks/whatsapp` | Verification challenge / signed delivery update |
 
 Financial entry example:
 
 ```json
-{"customer_id":"server-returned-id","kind":"udhaar","amount":"1250.50","note":"Groceries","idempotency":"fresh-stable-request-uuid"}
+{"customer_id":"server-returned-id","kind":"udhaar","amount":"1250.50","note":"Groceries","due_date":"2027-01-03","idempotency":"fresh-stable-request-uuid"}
 ```
 
 Repayment changes `kind` to `payment`. A reversal uses `kind:reversal`, `customer_id`, `reverses` (original entry ID), a note and a new idempotency key. The server derives reversal amount/sign. Never invent client balances or silently overwrite an entry.
+
+`due_date` is an actual YYYY-MM-DD India calendar date for udhaar. New dates cannot precede today; true idempotent retries retain their original deadline. Omitted/null dates remain unknown for legacy clients. Payments and reversals cannot set a deadline. See NETWORK-SCORE.md for permissions and the transparent, versioned score formula.

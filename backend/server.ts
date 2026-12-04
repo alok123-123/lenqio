@@ -1,11 +1,13 @@
 import express from 'express';import helmet from 'helmet';import cors from 'cors';import rateLimit from 'express-rate-limit';import pg from 'pg';import {handleApi,type Database} from './api.ts';
 import {portalRequest,webhookRequest,type GatewayConfig} from './payments.ts';
 import path from 'node:path';
+import {networkScoreForCustomer} from './network-score.ts';
 import {whatsappWebhook} from './whatsapp-webhook.ts';
 const app=express();app.disable('x-powered-by');app.use(helmet());
 const origin=process.env.PUBLIC_ORIGIN||'http://localhost:5173';app.use(cors({origin,allowedHeaders:['Content-Type','Authorization','X-Portal-Token']}));
 app.use(rateLimit({windowMs:60000,limit:120,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'rateLimited'}}));
 const supabase=process.env.SUPABASE_URL,anon=process.env.SUPABASE_ANON_KEY;
+const network={enabled:process.env.NETWORK_SCORE_ENABLED==='true',identitySecret:process.env.NETWORK_IDENTITY_SECRET||''};
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,max:10,connectionTimeoutMillis:5000});
 const webhookPool=process.env.WEBHOOK_DATABASE_URL?new pg.Pool({connectionString:process.env.WEBHOOK_DATABASE_URL,max:3}):null;
 const gateway:GatewayConfig|null=process.env.RAZORPAY_KEY_ID&&process.env.RAZORPAY_KEY_SECRET&&process.env.RAZORPAY_WEBHOOK_SECRET&&webhookPool?{keyId:process.env.RAZORPAY_KEY_ID,keySecret:process.env.RAZORPAY_KEY_SECRET,webhookSecret:process.env.RAZORPAY_WEBHOOK_SECRET}:null;
@@ -28,14 +30,14 @@ app.use(async(req,res)=>{
   if(req.path==='/api/portal'||req.path.startsWith('/api/portal/')){
    const headers=new Headers();for(const [key,val] of Object.entries(req.headers))if(typeof val==='string')headers.set(key,val);
    const request=new Request(origin+req.originalUrl,{method:req.method,headers,body:['GET','HEAD'].includes(req.method)?undefined:req.body||'{}'});
-   const result=await portalRequest(request,client,user.phone_confirmed_at?user.phone:null,gateway);res.status(result.status).type('json').send(await result.text());return;
+   const result=await portalRequest(request,client,user.phone_confirmed_at?user.phone:null,gateway,network);res.status(result.status).type('json').send(await result.text());return;
   }
   await client.query('BEGIN');await client.query("SELECT set_config('app.user_id',$1,true)",[user.id]);await client.query("SELECT set_config('app.phone',$1,true)",[user.phone_confirmed_at?user.phone:'']);
   const convert=(sql:string)=>{let i=0;return sql.replace(/\?/g,()=>'$'+(++i))};
   const db:Database={async all(sql,args=[]){return (await client.query(convert(sql),args)).rows},async one(sql,args=[]){return (await client.query(convert(sql),args)).rows[0]||null},async run(sql,args=[]){await client.query(convert(sql),args)}};
   const headers=new Headers();for(const [key,val] of Object.entries(req.headers))if(val)headers.set(key,Array.isArray(val)?val.join(','):val);
   const request=new Request(origin+req.originalUrl,{method:req.method,headers,body:['GET','HEAD'].includes(req.method)?undefined:req.body||'{}'});
-  const response=await handleApi(request,db,user.id,user.phone_confirmed_at?user.phone:null,{portalEnabled:!!(supabase&&anon),paymentsEnabled:!!gateway,whatsappEnabled:process.env.WHATSAPP_ENABLED==='true'&&!!process.env.WHATSAPP_TEMPLATES_JSON});
+  const response=await handleApi(request,db,user.id,user.phone_confirmed_at?user.phone:null,{networkScore:customerId=>networkScoreForCustomer(client,customerId,network),portalEnabled:!!(supabase&&anon),paymentsEnabled:!!gateway,whatsappEnabled:process.env.WHATSAPP_ENABLED==='true'&&!!process.env.WHATSAPP_TEMPLATES_JSON});
   await client.query(response.status<400?'COMMIT':'ROLLBACK');res.status(response.status);response.headers.forEach((v,k)=>res.setHeader(k,v));res.send(await response.text());
  }catch(e:any){await client.query('ROLLBACK');console.error(JSON.stringify({event:'database_error',code:e.code||'internal'}));res.status(503).json({error:'databaseUnavailable'})}finally{client.release()}
 });

@@ -64,3 +64,13 @@ This file is updated with actual validation results at subsequent stages.
 - Foundation verification passed 34 automated tests, including date boundaries and PostgreSQL preservation of old balances.
 - Shared network score and customer-facing warnings are being completed in the next checkpoint.
 
+
+## Update — Shared network repayment score and explicit warning
+
+- Added customer-approved, server-calculated 300–900 network score with five descriptive bands, minimum history and contributor counts. Allocations stay separate for each shop before aggregation.
+- Added verified-phone portal permissions for contribution/viewing, protected PostgreSQL functions, server-only matching secret and default-off activation. No existing customer data is automatically shared.
+- Web and Android fetch only server summaries, show unavailable/consent/insufficient-history states and warn before more udhaar for local overdue amounts or available scores below 600. The shopkeeper must acknowledge and decides manually.
+- Added customer/profile/portal due dates, overdue dashboard/filter, statements/CSV deadlines, eight-language text and scoring/activation documentation.
+- 49 automated tests passed. Web production/TypeScript, Android TypeScript/Hermes export and 283-key language coverage passed. Synthetic browser QA verified a 300/900 score across two fixture shops, explicit warnings, disabled confirmation before acknowledgment, and correct saving with a 30-day deadline after acknowledgment.
+- Shared scoring is not live in the private Sites/D1 deployment. It requires the canonical Express/PostgreSQL deployment, real phone verification, approved customer permissions and operational review before activation. No official bureau integration or real cross-shop sharing is claimed.
+
