@@ -1,4 +1,5 @@
 import {phone,textField,toPaise,languages} from '../shared/model.ts';
+import {todayInIndia,validateDueDate} from '../shared/dues.ts';
 export interface Database {all<T=Record<string,any>>(sql:string,args?:unknown[]):Promise<T[]>;one<T=Record<string,any>>(sql:string,args?:unknown[]):Promise<T|null>;run(sql:string,args?:unknown[]):Promise<void>}
 export class HttpError extends Error {status:number;constructor(status:number,code:string){super(code);this.status=status}}
 export const json=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
@@ -7,7 +8,7 @@ const now=()=>new Date().toISOString();
 export const digest=async(token:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(v=>v.toString(16).padStart(2,'0')).join('');
 function language(value:unknown){return languages.some(([code])=>code===value)?String(value):'en'}
 function assert(value:unknown,status:number,key:string):asserts value {if(!value)throw new HttpError(status,key)}
-export async function handleApi(req:Request,db:Database,identity:string|null,portalPhone:string|null=null,options:{portalEnabled?:boolean;paymentsEnabled?:boolean;whatsappEnabled?:boolean}={}){
+export async function handleApi(req:Request,db:Database,identity:string|null,portalPhone:string|null=null,options:{portalEnabled?:boolean;paymentsEnabled?:boolean;whatsappEnabled?:boolean;networkScore?:(customerId:string)=>Promise<unknown>}={}){
  try {
  const url=new URL(req.url),path=url.pathname,method=req.method;
  if(method!=='GET'){
@@ -33,6 +34,10 @@ export async function handleApi(req:Request,db:Database,identity:string|null,por
  if(path==='/api/state'&&method==='GET'){
  return json({shop,identity,customers:shop?await db.all('SELECT c.*,COALESCE(SUM(l.delta),0) AS balance,MAX(l.created_at) AS last_activity FROM customers c LEFT JOIN ledger_entries l ON l.customer_id=c.id AND l.shop_id=c.shop_id WHERE c.shop_id=? GROUP BY c.id ORDER BY c.name',[shop.id]):[],entries:shop?await db.all('SELECT l.*,c.name,c.phone FROM ledger_entries l JOIN customers c ON c.id=l.customer_id WHERE l.shop_id=? ORDER BY l.created_at DESC,l.id DESC',[shop.id]):[],payments:shop&&options.paymentsEnabled?await db.all('SELECT p.*,c.name FROM payments p JOIN customers c ON c.id=p.customer_id WHERE p.shop_id=? ORDER BY p.created_at DESC',[shop.id]):[],integrations:{payments:!!options.paymentsEnabled,whatsapp:!!options.whatsappEnabled,otp:!!options.portalEnabled}});
  }
+ if(path==='/api/network-score'&&method==='GET'){
+ const customerId=url.searchParams.get('customer_id');assert(shop&&customerId,404,'notFound');const target=await db.one('SELECT id FROM customers WHERE id=? AND shop_id=?',[customerId,shop.id]);assert(target,404,'notFound');
+ return json(options.networkScore?await options.networkScore(target.id):{status:'not_configured',score:null,band:'unscored',contributingShops:0,assessedEntries:0,asOf:todayInIndia(),source:'jodo-network-v1'});
+ }
  if(path==='/api/shop'&&(method==='POST'||method==='PUT')){
   const name=textField(body.name,80),mobile=phone(body.phone),lang=language(body.language);
   if(shop)await db.run('UPDATE shops SET name=?,phone=?,language=? WHERE id=? AND owner=?',[name,mobile,lang,shop.id,identity]);
@@ -56,9 +61,15 @@ export async function handleApi(req:Request,db:Database,identity:string|null,por
    const original=await db.one('SELECT * FROM ledger_entries WHERE id=? AND shop_id=? AND customer_id=? AND kind<>?', [body.reverses,shop.id,customer.id,'reversal']);assert(original,404,'notFound');amount=Number(original.amount);delta=-Number(original.delta);reverses=original.id;
   }else{amount=toPaise(body.amount);delta=body.kind==='udhaar'?amount:-amount}
   const note=typeof body.note==='string'?body.note.trim():'';assert(note.length<=300,400,'fieldInvalid');
+  assert(body.kind==='udhaar'||body.due_date===undefined||body.due_date===null,400,'invalidRequest');
+  const createdAt=now();
+  // Validate format first without the current-date lower bound: a retry made
+  // after its original deadline must still resolve the original idempotent entry.
+  const dueDate=body.kind==='udhaar'?validateDueDate(body.due_date,'0001-01-01'):null;
   const prior=await db.one('SELECT * FROM ledger_entries WHERE shop_id=? AND idempotency=?',[shop.id,body.idempotency]);
-  if(prior){assert(prior.customer_id===customer.id&&Number(prior.delta)===delta&&prior.note===note&&prior.kind===body.kind&&prior.reverses===reverses,409,'duplicateConflict');return json(prior)}
-  const entry=id();await db.run('INSERT INTO ledger_entries(id,shop_id,customer_id,kind,amount,delta,note,created_at,idempotency,reverses) VALUES(?,?,?,?,?,?,?,?,?,?)',[entry,shop.id,customer.id,body.kind,amount,delta,note,now(),body.idempotency,reverses]);if(options.whatsappEnabled&&body.kind!=='reversal'){const target=await db.one('SELECT consent FROM customers WHERE id=?',[customer.id]);if(target?.consent===1)await db.run('INSERT INTO notifications(id,shop_id,customer_id,kind,amount,idempotency,created_at) VALUES(?,?,?,?,?,?,?)',[id(),shop.id,customer.id,body.kind,amount,'ledger-'+entry,now()])}return json({id:entry},201);
+  if(prior){assert(prior.customer_id===customer.id&&Number(prior.delta)===delta&&prior.note===note&&prior.kind===body.kind&&prior.reverses===reverses&&(prior.due_date??null)===dueDate,409,'duplicateConflict');return json(prior)}
+  if(dueDate)validateDueDate(dueDate,todayInIndia(createdAt));
+  const entry=id();await db.run('INSERT INTO ledger_entries(id,shop_id,customer_id,kind,amount,delta,note,created_at,idempotency,reverses,due_date) VALUES(?,?,?,?,?,?,?,?,?,?,?)',[entry,shop.id,customer.id,body.kind,amount,delta,note,createdAt,body.idempotency,reverses,dueDate]);if(options.whatsappEnabled&&body.kind!=='reversal'){const target=await db.one('SELECT consent FROM customers WHERE id=?',[customer.id]);if(target?.consent===1)await db.run('INSERT INTO notifications(id,shop_id,customer_id,kind,amount,idempotency,created_at) VALUES(?,?,?,?,?,?,?)',[id(),shop.id,customer.id,body.kind,amount,'ledger-'+entry,now()])}return json({id:entry},201);
  }
  if(path==='/api/portal-links'&&method==='POST'){
   const customer=await db.one('SELECT id FROM customers WHERE id=? AND shop_id=?',[body.customer_id,shop.id]);assert(customer,404,'notFound');
@@ -77,7 +88,7 @@ export async function handleApi(req:Request,db:Database,identity:string|null,por
  } catch(error:any){
   const message=String(error?.message||'');
   const key=message.includes('overpayment')?'overpayment':message.includes('invalid_reversal')?'invalidReversal':message.includes('UNIQUE')||error?.code==='23505'?'duplicate':message.includes('append_only')?'appendOnly':message;
-  const known=['amountInvalid','phoneInvalid','fieldInvalid','duplicate','overpayment','invalidReversal','appendOnly'];
+  const known=['amountInvalid','phoneInvalid','fieldInvalid','duplicate','overpayment','invalidReversal','appendOnly','dueDateInvalid','dueDatePast'];
   const status=error instanceof HttpError?error.status:known.includes(key)?400:500;
   if(status===500)console.error(JSON.stringify({event:'api_error',path:new URL(req.url).pathname,code:error?.code||'internal'}));
   return json({error:status===500?'serverError':key},status);

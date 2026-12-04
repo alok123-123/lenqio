@@ -55,3 +55,12 @@ This file is updated with actual validation results at subsequent stages.
 - Added setup, restricted database-role grants, provider activation, release-build, API and verification documentation.
 - No native-device execution, signed APK/AAB, real SMS/payment/message, refund workflow or public release is claimed. See docs/OPERATIONS.md for exact remaining work.
 
+
+## Update — Udhaar deadlines and overdue foundation
+
+- Added immutable nullable due dates through additive D1 and PostgreSQL migrations; existing entries keep their unknown deadline.
+- New client flows suggest 30 days, with editable deadlines and an explicit undated option.
+- Added exact oldest-entry-first repayment allocation, partial-overdue amounts, India-calendar rollover, reversal-aware history and due-date validation/idempotency checks.
+- Foundation verification passed 34 automated tests, including date boundaries and PostgreSQL preservation of old balances.
+- Shared network score and customer-facing warnings are being completed in the next checkpoint.
+

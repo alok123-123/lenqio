@@ -1,6 +1,6 @@
 export interface Shop {id:string;name:string;owner:string;phone:string;language:string}
 export interface Customer {id:string;shop_id:string;name:string;phone:string;language:string;consent:number;created_at:string;balance:number;last_activity?:string}
-export interface Entry {id:string;shop_id:string;customer_id:string;kind:'udhaar'|'payment'|'reversal';amount:number;delta:number;note:string;created_at:string;reverses:string|null;idempotency:string;name?:string;phone?:string}
+export interface Entry {id:string;shop_id:string;customer_id:string;kind:'udhaar'|'payment'|'reversal';amount:number;delta:number;note:string;created_at:string;reverses:string|null;idempotency:string;name?:string;phone?:string;due_date?:string|null}
 export interface Snapshot {shop:Shop|null;customers:Customer[];entries:Entry[];integrations:{payments:boolean;whatsapp:boolean;otp:boolean};identity:string}
 export const languages=[['en','English'],['hi','हिन्दी'],['ta','தமிழ்'],['te','తెలుగు'],['kn','ಕನ್ನಡ'],['ml','മലയാളം'],['mr','मराठी'],['bn','বাংলা']] as const;
 export const locales:Record<string,string>={en:'en-IN',hi:'hi-IN',ta:'ta-IN',te:'te-IN',kn:'kn-IN',ml:'ml-IN',mr:'mr-IN',bn:'bn-IN'};

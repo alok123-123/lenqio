@@ -15,3 +15,15 @@ test('PostgreSQL migration enforces RLS and append-only financial records',async
  await pg.query("SELECT set_config('app.user_id','alice',false)");assert.equal((await pg.query('SELECT * FROM ledger_entries')).rows.length,1);
  }finally{await pg.close()}
 });
+test('PostgreSQL due-date migration preserves legacy balances and append-only deadlines',async()=>{
+ const pg=new PGlite();try{
+  await pg.exec(readFileSync('backend/migrations/001_initial.sql','utf8'));
+  await pg.exec("INSERT INTO shops(id,owner,name,phone,created_at) VALUES('a','alice','A','9000000000','2026-12-01');INSERT INTO customers(id,shop_id,name,phone,created_at) VALUES('c','a','Customer','9000000001','2026-12-01');INSERT INTO ledger_entries(id,shop_id,customer_id,kind,amount,delta,created_at,idempotency) VALUES('old','a','c','udhaar',10000,10000,'2026-12-01','old-entry');");
+  await pg.exec(readFileSync('backend/migrations/004_due_dates.sql','utf8'));
+  const legacy=await pg.query<{due_date:string|null;delta:number}>("SELECT due_date,delta FROM ledger_entries WHERE id='old'");assert.equal(legacy.rows[0].due_date,null);assert.equal(legacy.rows[0].delta,10000);
+  await pg.exec("INSERT INTO ledger_entries(id,shop_id,customer_id,kind,amount,delta,created_at,idempotency,due_date) VALUES('new','a','c','udhaar',5000,5000,'2026-12-04','new-entry','2027-01-03');");
+  assert.equal((await pg.query<{due_date:string}>("SELECT due_date FROM ledger_entries WHERE id='new'")).rows[0].due_date,'2027-01-03');
+  await assert.rejects(pg.query("UPDATE ledger_entries SET due_date='2027-02-01' WHERE id='new'"),/append_only/);
+  assert.equal((await pg.query<{total:number}>('SELECT SUM(delta)::INTEGER AS total FROM ledger_entries')).rows[0].total,15000);
+ }finally{await pg.close()}
+});
