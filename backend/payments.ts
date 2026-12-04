@@ -39,7 +39,7 @@ export async function merchantPaymentLinkRequest(request:Request,client:PoolClie
   const claim=await client.query('SELECT merchant_claim_payment($1,$2) AS data',[identity,payment.id]);
   data=paymentResult(claim.rows[0]?.data);payment=data.payment;
   const expires=Math.floor(Date.now()/1000)+3600;
-  let link:any;try{link=await gatewayCall(config,'payment_links',{amount:Number(payment.amount),currency:'INR',accept_partial:false,reference_id:payment.id,description:'JODO customer balance',customer:{name:data.customer.name,contact:'+91'+data.customer.phone},notify:{sms:false,email:false},reminder_enable:false,expire_by:expires},transport)}catch{throw new HttpError(502,'paymentProviderError')}
+  let link:any;try{link=await gatewayCall(config,'payment_links',{amount:Number(payment.amount),currency:'INR',accept_partial:false,reference_id:payment.id,description:'Lenqio customer balance',customer:{name:data.customer.name,contact:'+91'+data.customer.phone},notify:{sms:false,email:false},reminder_enable:false,expire_by:expires},transport)}catch{throw new HttpError(502,'paymentProviderError')}
   if(!/^plink_[A-Za-z0-9]+$/.test(link?.id)||!checkoutUrl(link?.short_url)||link.amount!==payment.amount||link.currency!=='INR'||link.expire_by!==expires)throw new HttpError(502,'paymentProviderError');
   const attached=await client.query('SELECT merchant_attach_payment($1,$2,$3,$4,$5) AS data',[identity,payment.id,link.id,link.short_url,new Date(expires*1000).toISOString()]);
   payment=paymentResult(attached.rows[0]?.data).payment;
@@ -79,7 +79,7 @@ export async function portalRequest(request:Request,client:PoolClient,verifiedPh
    if(payment.status==='pending')return json({url:payment.checkout_url});
    const claim=await client.query('SELECT portal_claim_payment($1,$2,$3) AS ok',[hash,verifiedPhone.replace(/^91/,''),payment.id]);if(!claim.rows[0]?.ok)throw new HttpError(409,'paymentPending');
    const expires=Math.floor(Date.now()/1000)+3600;
-   const link=await gatewayCall(config,'payment_links',{amount:Number(payment.amount),currency:'INR',accept_partial:false,reference_id:payment.id,description:'JODO customer balance',customer:{name:account.customer.name,contact:'+91'+account.customer.phone},notify:{sms:false,email:false},reminder_enable:false,expire_by:expires},transport);
+   const link=await gatewayCall(config,'payment_links',{amount:Number(payment.amount),currency:'INR',accept_partial:false,reference_id:payment.id,description:'Lenqio customer balance',customer:{name:account.customer.name,contact:'+91'+account.customer.phone},notify:{sms:false,email:false},reminder_enable:false,expire_by:expires},transport);
    if(!/^plink_[A-Za-z0-9]+$/.test(link.id)||!checkoutUrl(link.short_url))throw new HttpError(502,'paymentProviderError');
    const attached=await client.query('SELECT portal_attach_payment($1,$2,$3,$4,$5,$6) AS data',[hash,verifiedPhone.replace(/^91/,''),payment.id,link.id,link.short_url,new Date(expires*1000).toISOString()]);paymentResult(attached.rows[0]?.data);return json({url:link.short_url});
   }

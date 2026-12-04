@@ -1,1 +1,1 @@
-{"expo":{"name":"JODO","slug":"jodo-khata","version":"0.1.0","orientation":"portrait","userInterfaceStyle":"light","android":{"package":"com.jodo.khata","versionCode":1,"permissions":[]},"plugins":["expo-secure-store"],"extra":{"apiUrl":""}}}
+{"expo":{"name":"Lenqio","slug":"lenqio-khata","version":"0.1.0","orientation":"portrait","userInterfaceStyle":"light","android":{"package":"com.lenqio.khata","versionCode":1,"permissions":[]},"plugins":["expo-secure-store"],"extra":{"apiUrl":""}}}

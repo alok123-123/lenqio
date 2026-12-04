@@ -51,7 +51,7 @@ function daysLate(paidDate:string,dueDate:string):number {
 }
 
 /**
- * JODO v1 is a descriptive calculation of one customer's recorded repayments.
+ * Lenqio v1 is a descriptive calculation of one customer's recorded repayments.
  * It is not a bureau score, prediction, or approval/denial recommendation.
  *
  * Allocation follows customerDues: surviving payments settle surviving udhaar

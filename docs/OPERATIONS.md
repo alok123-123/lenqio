@@ -1,4 +1,12 @@
-# Run and release JODO
+# Run and release Lenqio
+
+## Brand rename compatibility
+
+Lenqio is the new app name for the existing JODO installation. Browser and Android storage keys retain their `jodo.*` prefix so existing language preferences, backend settings and sessions remain readable. Existing database role names (`jodo_api`, `jodo_webhook`, `jodo_notification`), migration filenames and score formula identifiers (`jodo-v1`, `jodo-network-v1`) remain stable. The rename changes branding and does not require a database migration.
+
+The first-release Android identifier is now `com.lenqio.khata`, with Expo slug `lenqio-khata`. An earlier development install using `com.jodo.khata` is a separate app and has separate SecureStore data; retaining the key names does not migrate settings between package IDs. No signed release or installed-device migration has been performed.
+
+The current GitHub repository remains [alok123-123/jodo](https://github.com/alok123-123/jodo), and the existing private Sites address remains [jodo-khata-alok.vibrantboard1.chatgpt.site](https://jodo-khata-alok.vibrantboard1.chatgpt.site). These technical addresses continue serving Lenqio.
 
 ## What is working
 
@@ -59,7 +67,7 @@ New udhaar suggests an editable 30-day due date. A deadline lasts through the en
 - A merchant opens a customer and chooses Share customer account. Links last 24 hours; issuing a new link revokes older ones. Customers verify their saved mobile number independently of the merchant and select their own language. The fragment token is removed from the URL after opening and retained only in that browser session. Bearer sessions use session storage on web and SecureStore on Android.
 - Configure a Razorpay account, Test Mode keys and a webhook secret. Subscribe the HTTPS `/api/webhooks/razorpay` route to `payment_link.paid` (the code also tolerates `payment.captured` events without treating unmatched events as credits). `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` and the separate webhook database role are required.
 - Pay now creates a provider-hosted payment link for the current due. It uses the provider's available payment methods; UPI availability depends on the account/provider/device. No unofficial UPI QR parsing or screenshot verification exists.
-- On web or Android, the merchant can open a saved customer and choose **Send payment link**, confirm the due, then copy/share the gateway URL. The customer can open that URL and pay directly without a JODO portal login. This is separate from **Share customer account**, which shares a statement and requires verified-phone access. Payment links expire after one hour; no provider message is sent automatically.
+- On web or Android, the merchant can open a saved customer and choose **Send payment link**, confirm the due, then copy/share the gateway URL. The customer can open that URL and pay directly without a Lenqio portal login. This is separate from **Share customer account**, which shares a statement and requires verified-phone access. Payment links expire after one hour; no provider message is sent automatically.
 - Direct payment links require migration 006 and the API-role execute grants shown below. The route commits its reservation and one-time creation claim before contacting Razorpay. It derives the amount from the ledger, checks ownership at every database step, and shares only a provider URL successfully attached to the payment record. A matching pending link can be reused. A changed balance, expired link or unknown older expiry requires operator review; the app does not create a replacement while another collection may still be live.
 - The server reserves one open payment per customer, claims link creation once, validates the raw-body webhook signature, fetches the provider's captured INR payment and settles atomically. Repeated events cannot add another ledger credit. Frontend success never credits the ledger.
 - A provider timeout during creation leaves a `creating` record. An overpayment or amount mismatch is held in `reconciliation`. Do not blindly retry ambiguous provider operations or mark them paid. Use the gateway dashboard and provider reference to establish the actual state, cancel any live link before releasing a stuck attempt, and record an audited administrative reconciliation. A full operator UI for reconciliation is not yet provided.

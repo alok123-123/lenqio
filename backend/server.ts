@@ -48,4 +48,4 @@ app.use(async(req,res)=>{
  }catch(e:any){await client.query('ROLLBACK');console.error(JSON.stringify({event:'database_error',code:e.code||'internal'}));res.status(503).json({error:'databaseUnavailable'})}finally{client.release()}
 });
 app.use((error:any,_req:any,res:any,_next:any)=>res.status(error.status||500).json({error:error.status===413?'invalidRequest':'serverError'}));
-const port=Number(process.env.PORT||8788);app.listen(port,'127.0.0.1',()=>console.log(`JODO API: http://127.0.0.1:${port}`));
+const port=Number(process.env.PORT||8788);app.listen(port,'127.0.0.1',()=>console.log(`Lenqio API: http://127.0.0.1:${port}`));

@@ -1,8 +1,8 @@
-# JODO
+# Lenqio
 
 Business ka hisaab, ab aasaan.
 
-An Android-first digital khata for Indian local merchants. This repository is built from the supplied JODO product brief. See `STATUS.md` for verified capabilities and remaining release requirements.
+An Android-first digital khata for Indian local merchants. Lenqio was originally developed as JODO from the supplied product brief. See `STATUS.md` for verified capabilities and remaining release requirements.
 
 ## Architecture
 

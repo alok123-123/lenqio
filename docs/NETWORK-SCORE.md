@@ -1,6 +1,6 @@
 # Shared repayment history
 
-JODO Network Repayment Score describes approved records across shops using the same JODO Express/PostgreSQL installation. It is not an official CIBIL score or a prediction of repayment, and does not automatically approve or refuse udhaar. The merchant makes the decision. The private Sites/D1 app shows the score as unconfigured; it does not invent a number from one shop's records.
+Lenqio Network Repayment Score describes approved records across shops using the same Lenqio Express/PostgreSQL installation. It is not an official CIBIL score or a prediction of repayment, and does not automatically approve or refuse udhaar. The merchant makes the decision. The private Sites/D1 app shows the score as unconfigured; it does not invent a number from one shop's records.
 
 ## What the customer authorises
 
@@ -21,7 +21,7 @@ The server uses an HMAC of the verified normalized mobile and a server-only secr
 4. Combine timeliness and settlement ratios across approved shops, weighted by assessed amount. Calculate `round(300 + 600 × (0.70 × timeliness + 0.30 × settledRatio))`, bounded to 300–900.
 5. Show no number until at least three eligible dated debts across at least two contributing shops exist. A new customer has no default score.
 
-The five descriptive bands are 300–499 Very low, 500–599 Low, 600–699 Moderate, 700–799 High and 800–900 Very high. These are JODO's own categories, not CIBIL classifications. They describe the formula output rather than a safe borrowing amount. Unpaid local overdue amounts or an available shared score below 600 trigger a review warning; confirmation requires the merchant's acknowledgment. No customer is automatically refused credit.
+The five descriptive bands are 300–499 Very low, 500–599 Low, 600–699 Moderate, 700–799 High and 800–900 Very high. These are Lenqio's own categories, not CIBIL classifications. They describe the formula output rather than a safe borrowing amount. Unpaid local overdue amounts or an available shared score below 600 trigger a review warning; confirmation requires the merchant's acknowledgment. No customer is automatically refused credit.
 
 This is an initial, unvalidated product metric over merchant-entered records. Review merchant verification, dispute resolution, data correction, manipulation resistance, privacy/consent wording and applicable obligations before real-customer activation. It cannot see records from shops that do not use this installation or have not received the customer's contribution permission.
 
