@@ -45,6 +45,13 @@ export async function handleApi(req:Request,db:Database,identity:string|null,por
   return json({ok:true});
  }
  assert(shop,409,'setupRequired');
+ if(path==='/api/payment-links'){
+  assert(method==='POST',405,'invalidRequest');
+  assert(body&&typeof body.customer_id==='string'&&body.customer_id.length>0&&body.customer_id.length<=100&&typeof body.request_id==='string'&&/^[-\w]{16,80}$/.test(body.request_id),400,'invalidRequest');
+  const customer=await db.one('SELECT id FROM customers WHERE id=? AND shop_id=?',[body.customer_id,shop.id]);assert(customer,404,'notFound');
+  // Hosted previews cannot run the committed PostgreSQL/provider workflow.
+  throw new HttpError(503,'providerNotConfigured');
+ }
  if(path==='/api/customers'&&method==='POST'){
   const customer=id();await db.run('INSERT INTO customers(id,shop_id,name,phone,language,consent,created_at) VALUES(?,?,?,?,?,?,?)',[customer,shop.id,textField(body.name,80),phone(body.phone),language(body.language),body.consent===true?1:0,now()]);return json({id:customer},201);
  }

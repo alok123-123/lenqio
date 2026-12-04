@@ -11,6 +11,18 @@ test('overpayment rejected; reversal appends a linked opposite entry',async()=>{
 test('two shopkeepers cannot see or write each other’s records',async()=>{const {call}=fixture();await shop(call);const id=await customer(call);await shop(call,'bob');assert.equal((await call('state',undefined,'bob')).body.customers.length,0);assert.equal((await call('entries',{kind:'udhaar',amount:'100',customer_id:id,idempotency:'test-cross-shop-01'},'bob')).status,404);assert.equal((await call('customers',{id,name:'Stolen',phone:'9000000002'},'bob','PUT')).status,404)});
 test('cross-shop database foreign key prevents forged direct ledger writes',async()=>{const {call,sqlite}=fixture();await shop(call);const id=await customer(call);await shop(call,'bob');const bob=sqlite.prepare("SELECT id FROM shops WHERE owner='bob'").get()!;assert.throws(()=>sqlite.prepare("INSERT INTO ledger_entries(id,shop_id,customer_id,kind,amount,delta,note,created_at,idempotency) VALUES('x',?,?,'udhaar',100,100,'','now','test-cross-shop-02')").run(bob.id,id),/FOREIGN KEY/)});
 test('unsupported providers and unconfigured customer sharing fail closed',async()=>{const {call}=fixture();await shop(call);const id=await customer(call);assert.equal((await call('payments',{})).status,503);assert.equal((await call('reminders',{})).status,503);assert.equal((await call('portal-links',{customer_id:id})).body.error,'portalNotConfigured');assert.equal((await call('portal',undefined,null,'GET',{'x-portal-token':'x'.repeat(64)})).body.error,'verifyPhone')});
+
+test('direct payment links stay disabled in D1/QA and do not expose another shop customer',async()=>{
+ const {call,sqlite}=fixture();try{
+ await shop(call);const id=await customer(call);await shop(call,'bob');
+ const body={customer_id:id,request_id:'payment-link-qa-0001'};
+ assert.equal((await call('payment-links',body,null)).status,401);
+ assert.equal((await call('payment-links',body,'bob')).status,404);
+ const disabled=await call('payment-links',body);assert.equal(disabled.status,503);assert.equal(disabled.body.error,'providerNotConfigured');
+ assert.equal((await call('state')).body.integrations.payments,false);
+ assert.equal((await call('state')).body.entries.length,0);
+ }finally{sqlite.close()}
+});
 test('cross-origin cookie-only writes rejected',async()=>{const {call}=fixture();assert.equal((await call('shop',{name:'Test',phone:'9000000000'},'alice','POST',{origin:'https://evil.test'})).status,403)});
 test('customer names and mobile numbers are validated on the server',async()=>{const {call}=fixture();await shop(call);assert.equal((await call('customers',{name:'',phone:'9000000001'})).status,400);assert.equal((await call('customers',{name:'Someone',phone:'123'})).body.error,'phoneInvalid');await customer(call);assert.equal((await call('customers',{name:'Again',phone:'9000000001'})).body.error,'duplicate')});
 test('udhaar deadlines persist, remain immutable and participate in request idempotency',async()=>{

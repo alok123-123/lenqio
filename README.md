@@ -15,7 +15,7 @@ An Android-first digital khata for Indian local merchants. This repository is bu
 - `drizzle/`: immutable D1 schema migrations. `backend/migrations/`: PostgreSQL migrations with RLS.
 - `tests/`: monetary, database and API isolation checks.
 
-All amounts are integer paise. Ledger entries are append-only; corrections add a linked opposite entry. Server authorization scopes every merchant operation to the authenticated owner's shop. Customer access requires a scoped, expiring link **and** verified phone identity. No real financial records or credentials are seeded.
+All amounts are integer paise. Ledger entries are append-only; corrections add a linked opposite entry. Server authorization scopes every merchant operation to the authenticated owner's shop. Customer statement access requires a scoped, expiring link **and** verified phone identity. Merchant-created payment links open the provider's checkout directly; verified webhooks alone credit the ledger. No real financial records or credentials are seeded.
 
 ## Development
 

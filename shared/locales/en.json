@@ -281,5 +281,18 @@
   "networkConsentHelp": "Only a summary score is shared with authorised shops. Individual khata entries stay private. You can withdraw permission here.",
   "networkPermissionSaved": "Shared history permissions updated",
   "networkPermissionSubmit": "Save my permissions",
-  "networkMinimumHistory": "A score needs at least 3 settled or overdue dated udhaar entries across at least 2 approved shops."
+  "networkMinimumHistory": "A score needs at least 3 settled or overdue dated udhaar entries across at least 2 approved shops.",
+  "sendPaymentLink": "Send payment link",
+  "paymentLinkTitle": "Customer payment link",
+  "paymentLinkIntro": "Create a secure link for this customer’s current due. Share it with the customer to pay directly.",
+  "createPaymentLink": "Create payment link",
+  "paymentLinkReady": "Payment link ready",
+  "paymentLinkAmount": "Amount to pay",
+  "paymentLinkExpiry": "Link expires",
+  "paymentLinkCopied": "Payment link copied",
+  "paymentLinkSetup": "Configure the payment gateway and verified webhooks to enable customer payment links.",
+  "paymentLinkExpired": "This payment link has expired. Contact the shopkeeper for a new link.",
+  "paymentLinkStale": "The balance has changed. Review the existing payment before creating another link.",
+  "noOutstandingBalance": "This customer has no outstanding balance.",
+  "sharePaymentLink": "Share payment link"
 }

@@ -11,6 +11,7 @@ Merchant requests require an authenticated Sites visitor (private hosting) or se
 | `PUT /api/customers` | Update own customer details by ID |
 | `POST /api/entries` | Append udhaar/payment/reversal with customer ID and idempotency key |
 | `POST /api/portal-links` | Issue a 24-hour link; `revoke:true` revokes existing links |
+| `POST /api/payment-links` | Merchant creates/reuses a direct provider payment link for a customer's full current due |
 | `GET /api/disputes` | Shop-scoped customer disputes |
 | `GET /api/notifications` | Shop-scoped message status history |
 | `POST /api/reminders` | Queue consenting customer's reminder when enabled |
@@ -33,3 +34,13 @@ Financial entry example:
 Repayment changes `kind` to `payment`. A reversal uses `kind:reversal`, `customer_id`, `reverses` (original entry ID), a note and a new idempotency key. The server derives reversal amount/sign. Never invent client balances or silently overwrite an entry.
 
 `due_date` is an actual YYYY-MM-DD India calendar date for udhaar. New dates cannot precede today; true idempotent retries retain their original deadline. Omitted/null dates remain unknown for legacy clients. Payments and reversals cannot set a deadline. See NETWORK-SCORE.md for permissions and the transparent, versioned score formula.
+
+Merchant payment-link example (Express/PostgreSQL with a configured gateway):
+
+```json
+{"customer_id":"server-returned-id","request_id":"fresh-stable-request-uuid"}
+```
+
+The server derives the amount from its ledger and verifies customer ownership. The successful response contains `url`, `payment_id`, integer-paise `amount`, `status` and `expires_at`. Share the returned provider URL with the customer; the payment page does not require a JODO portal account. Keep the same request ID when retrying an uncertain request. Opening a link or returning from checkout does not change the ledger; only a verified captured-payment webhook can post the repayment.
+
+One open payment per customer prevents duplicate collections. A pending link is reusable only while its amount still matches the due and its recorded expiry is in the future. Stale/expired links and ambiguous creation attempts need provider reconciliation before another attempt can be released. This API returns `503 providerNotConfigured` in the private Sites/D1 and local QA installations. No provider secret or arbitrary client-supplied amount is accepted by the endpoint.

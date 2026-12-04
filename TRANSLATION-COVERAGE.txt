@@ -1,8 +1,8 @@
 Translation coverage (unreviewed; English fallback enabled)
-hi: 283/283; missing: 
-ta: 283/283; missing: 
-te: 283/283; missing: 
-kn: 283/283; missing: 
-ml: 283/283; missing: 
-mr: 283/283; missing: 
-bn: 283/283; missing: 
+hi: 296/296; missing:
+ta: 296/296; missing:
+te: 296/296; missing:
+kn: 296/296; missing:
+ml: 296/296; missing:
+mr: 296/296; missing:
+bn: 296/296; missing:

@@ -7,3 +7,4 @@
 
 .overdue-warning{display:flex;align-items:flex-start;gap:13px;padding:18px;background:#fff0e8;border:1px solid #e6b29a;border-left:4px solid #b95630;border-radius:9px;color:#9e482d}.overdue-warning>svg{margin-top:2px}.overdue-warning h3{font-size:1rem;line-height:1.6;font-weight:750}.overdue-warning p{font-size:1rem;line-height:1.7;margin-top:7px;color:#9c6048}.overdue-warning p:last-child{font-size:.875rem}.overdue-acknowledgment{padding:14px;background:#fff7f0;border:1px solid #ead0bc;border-radius:8px;color:#8e6349;font-size:1rem}.overdue-acknowledgment input{width:21px;height:21px;flex-shrink:0}
 
+.payment-link-body .confirmation-details{width:100%}.payment-link-actions{display:flex;flex-wrap:wrap;gap:10px}.payment-link-actions .button{flex:1}.payment-link-url{font-family:ui-monospace,monospace;font-size:.875rem;direction:ltr}.payment-link-body .confirmation-details strong{overflow-wrap:anywhere}.payment-link-body .confirmation-details p{gap:16px}

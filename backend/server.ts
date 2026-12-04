@@ -1,5 +1,5 @@
 import express from 'express';import helmet from 'helmet';import cors from 'cors';import rateLimit from 'express-rate-limit';import pg from 'pg';import {handleApi,type Database} from './api.ts';
-import {portalRequest,webhookRequest,type GatewayConfig} from './payments.ts';
+import {merchantPaymentLinkRequest,portalRequest,webhookRequest,type GatewayConfig} from './payments.ts';
 import path from 'node:path';
 import {networkScoreForCustomer} from './network-score.ts';
 import {whatsappWebhook} from './whatsapp-webhook.ts';
@@ -26,7 +26,13 @@ app.use(async(req,res)=>{
  if(!process.env.DATABASE_URL||!supabase||!anon)return void res.status(503).json({error:'providerNotConfigured'});
  const token=req.headers.authorization?.replace(/^Bearer /,'');if(!token)return void res.status(401).json({error:'signInRequired'});
  let user:any;try{const response=await fetch(supabase+'/auth/v1/user',{headers:{apikey:anon,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error();user=await response.json();if(!user.id)throw new Error()}catch{return void res.status(401).json({error:'signInRequired'})}
+ if(req.path==='/api/payment-links'&&!gateway)return void res.status(503).json({error:'providerNotConfigured'});
  const client=await pool.connect();try{
+  if(req.path==='/api/payment-links'){
+   const headers=new Headers();for(const [key,val] of Object.entries(req.headers))if(typeof val==='string')headers.set(key,val);
+   const request=new Request(origin+req.originalUrl,{method:req.method,headers,body:['GET','HEAD'].includes(req.method)?undefined:req.body||'{}'});
+   const result=await merchantPaymentLinkRequest(request,client,user.id,gateway);res.status(result.status).type('json').send(await result.text());return;
+  }
   if(req.path==='/api/portal'||req.path.startsWith('/api/portal/')){
    const headers=new Headers();for(const [key,val] of Object.entries(req.headers))if(typeof val==='string')headers.set(key,val);
    const request=new Request(origin+req.originalUrl,{method:req.method,headers,body:['GET','HEAD'].includes(req.method)?undefined:req.body||'{}'});

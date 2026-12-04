@@ -8,6 +8,44 @@ export async function gatewayCall(config:GatewayConfig,path:string,body?:unknown
  const r=await transport('https://api.razorpay.com/v1/'+path,{method:body?'POST':'GET',headers:{Authorization:'Basic '+btoa(config.keyId+':'+config.keySecret),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});
  if(!r.ok)throw new HttpError(502,'paymentProviderError');return r.json() as Promise<any>;
 }
+function checkoutUrl(value:unknown):value is string {
+ if(typeof value!=='string'||value.length>2048)return false;
+ try{const url=new URL(value);return url.protocol==='https:'&&url.hostname==='rzp.io'&&!url.port&&!url.username&&!url.password&&!url.hash&&url.pathname!=='/'}catch{return false}
+}
+function paymentResult(data:any){if(!data)throw new HttpError(409,'paymentPending');if(data.error)throw new HttpError(data.error==='notFound'?404:data.error==='invalidRequest'?400:409,data.error);return data}
+function payableLink(payment:any,balance:number){
+ if(!['reserved','pending'].includes(payment.status))throw new HttpError(409,'paymentPending');
+ if(payment.amount!==balance)throw new HttpError(409,'paymentLinkStale');
+ if(payment.status==='pending'&&(!payment.expires_at||!Number.isFinite(Date.parse(payment.expires_at))||Date.parse(payment.expires_at)<=Date.now()))throw new HttpError(409,'paymentLinkExpired');
+ if(payment.status==='pending'&&!checkoutUrl(payment.checkout_url))throw new HttpError(409,'paymentPending');
+}
+// These calls each commit before the next one. Never wrap a provider request in
+// a database transaction: an HTTP timeout can still leave a payable link behind.
+export async function merchantPaymentLinkRequest(request:Request,client:PoolClient,identity:string|null,config:GatewayConfig|null,transport:typeof fetch=fetch){
+ try{
+  if(!identity)throw new HttpError(401,'signInRequired');
+  if(new URL(request.url).pathname!=='/api/payment-links')throw new HttpError(404,'notFound');
+  if(request.method!=='POST')throw new HttpError(405,'invalidRequest');
+  const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin&&!request.headers.has('authorization'))throw new HttpError(403,'forbidden');
+  if(!config)throw new HttpError(503,'providerNotConfigured');
+  if(!request.headers.get('content-type')?.startsWith('application/json'))throw new HttpError(415,'invalidRequest');
+  if(Number(request.headers.get('content-length')||0)>16384)throw new HttpError(413,'invalidRequest');
+  const raw=await request.text();if(raw.length>16384)throw new HttpError(413,'invalidRequest');
+  let body:any;try{body=JSON.parse(raw)}catch{throw new HttpError(400,'invalidRequest')}
+  if(!body||typeof body.customer_id!=='string'||!body.customer_id||body.customer_id.length>100||typeof body.request_id!=='string'||!/^[-\w]{16,80}$/.test(body.request_id))throw new HttpError(400,'invalidRequest');
+  const reserve=await client.query('SELECT merchant_reserve_payment($1,$2,$3,$4) AS data',[identity,body.customer_id,crypto.randomUUID(),body.request_id]);
+  let data=paymentResult(reserve.rows[0]?.data),payment=data.payment;
+  if(payment.status==='pending'){if(!checkoutUrl(payment.checkout_url))throw new HttpError(409,'paymentPending');return json({url:payment.checkout_url,amount:payment.amount,payment_id:payment.id,status:'pending',expires_at:payment.expires_at})}
+  const claim=await client.query('SELECT merchant_claim_payment($1,$2) AS data',[identity,payment.id]);
+  data=paymentResult(claim.rows[0]?.data);payment=data.payment;
+  const expires=Math.floor(Date.now()/1000)+3600;
+  let link:any;try{link=await gatewayCall(config,'payment_links',{amount:Number(payment.amount),currency:'INR',accept_partial:false,reference_id:payment.id,description:'JODO customer balance',customer:{name:data.customer.name,contact:'+91'+data.customer.phone},notify:{sms:false,email:false},reminder_enable:false,expire_by:expires},transport)}catch{throw new HttpError(502,'paymentProviderError')}
+  if(!/^plink_[A-Za-z0-9]+$/.test(link?.id)||!checkoutUrl(link?.short_url)||link.amount!==payment.amount||link.currency!=='INR'||link.expire_by!==expires)throw new HttpError(502,'paymentProviderError');
+  const attached=await client.query('SELECT merchant_attach_payment($1,$2,$3,$4,$5) AS data',[identity,payment.id,link.id,link.short_url,new Date(expires*1000).toISOString()]);
+  payment=paymentResult(attached.rows[0]?.data).payment;
+  return json({url:payment.checkout_url,amount:payment.amount,payment_id:payment.id,status:'pending',expires_at:payment.expires_at});
+ }catch(e:any){return json({error:e instanceof HttpError?e.message:'serverError'},e instanceof HttpError?e.status:500)}
+}
 export async function verifiedCapturedPayment(config:GatewayConfig,raw:string,signature:string,transport:typeof fetch=fetch){
  if(!await validSignature(config.webhookSecret,raw,signature))throw new HttpError(401,'invalidSignature');
  const event=JSON.parse(raw);if(!['payment_link.paid','payment.captured'].includes(event.event))return null;
@@ -18,7 +56,7 @@ export async function verifiedCapturedPayment(config:GatewayConfig,raw:string,si
  const link=event.payload?.payment_link?.entity?.id||null;
  return {paymentId:payment.id,orderId:payment.order_id||null,linkId:link,amount:payment.amount,eventType:event.event};
 }
-export async function portalRequest(request:Request,client:PoolClient,verifiedPhone:string|null,config:GatewayConfig|null,network:NetworkConfig|null=null){
+export async function portalRequest(request:Request,client:PoolClient,verifiedPhone:string|null,config:GatewayConfig|null,network:NetworkConfig|null=null,transport:typeof fetch=fetch){
  try{
   if(!verifiedPhone)throw new HttpError(401,'verifyPhone');const token=request.headers.get('x-portal-token')||'';if(token.length<32||token.length>200)throw new HttpError(401,'linkExpired');const hash=await digest(token);
   const result=await client.query('SELECT portal_snapshot($1,$2) AS data',[hash,verifiedPhone.replace(/^91/,'')]);const account=result.rows[0]?.data;if(!account)throw new HttpError(403,'linkExpired');
@@ -37,11 +75,13 @@ export async function portalRequest(request:Request,client:PoolClient,verifiedPh
    if(!config)throw new HttpError(503,'providerNotConfigured');
    if(typeof body.request_id!=='string'||!/^[-\w]{16,80}$/.test(body.request_id))throw new HttpError(400,'invalidRequest');
    const reserved=await client.query('SELECT portal_reserve_payment($1,$2,$3,$4) AS data',[hash,verifiedPhone.replace(/^91/,''),crypto.randomUUID(),body.request_id]);const payment=reserved.rows[0]?.data;if(!payment)throw new HttpError(409,'paymentPending');
-   if(payment.checkout_url)return json({url:payment.checkout_url});if(payment.status!=='reserved')throw new HttpError(409,'paymentPending');
+   const current=await client.query('SELECT portal_snapshot($1,$2) AS data',[hash,verifiedPhone.replace(/^91/,'')]);const balance=Number(current.rows[0]?.data?.customer.balance);payableLink(payment,balance);
+   if(payment.status==='pending')return json({url:payment.checkout_url});
    const claim=await client.query('SELECT portal_claim_payment($1,$2,$3) AS ok',[hash,verifiedPhone.replace(/^91/,''),payment.id]);if(!claim.rows[0]?.ok)throw new HttpError(409,'paymentPending');
-   const link=await gatewayCall(config,'payment_links',{amount:Number(payment.amount),currency:'INR',accept_partial:false,reference_id:payment.id,description:'JODO customer balance',customer:{name:account.customer.name,contact:'+91'+account.customer.phone},notify:{sms:false,email:false},reminder_enable:false,expire_by:Math.floor(Date.now()/1000)+3600});
-   if(!/^plink_[A-Za-z0-9]+$/.test(link.id)||!/^https:\/\/rzp\.io\//.test(link.short_url))throw new HttpError(502,'paymentProviderError');
-   await client.query('SELECT portal_attach_payment($1,$2,$3,$4,$5)',[hash,verifiedPhone.replace(/^91/,''),payment.id,link.id,link.short_url]);return json({url:link.short_url});
+   const expires=Math.floor(Date.now()/1000)+3600;
+   const link=await gatewayCall(config,'payment_links',{amount:Number(payment.amount),currency:'INR',accept_partial:false,reference_id:payment.id,description:'JODO customer balance',customer:{name:account.customer.name,contact:'+91'+account.customer.phone},notify:{sms:false,email:false},reminder_enable:false,expire_by:expires},transport);
+   if(!/^plink_[A-Za-z0-9]+$/.test(link.id)||!checkoutUrl(link.short_url))throw new HttpError(502,'paymentProviderError');
+   const attached=await client.query('SELECT portal_attach_payment($1,$2,$3,$4,$5,$6) AS data',[hash,verifiedPhone.replace(/^91/,''),payment.id,link.id,link.short_url,new Date(expires*1000).toISOString()]);paymentResult(attached.rows[0]?.data);return json({url:link.short_url});
   }
   throw new HttpError(404,'notFound');
  }catch(e:any){return json({error:e instanceof HttpError?e.message:'serverError'},e instanceof HttpError?e.status:500)}
