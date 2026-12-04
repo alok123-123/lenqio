@@ -38,3 +38,10 @@ This file is updated with actual validation results at subsequent stages.
 - Eighteen automated tests passed, including PostgreSQL portal phone scope, revoked links, duplicate webhook prevention and overpayment reconciliation.
 - Private Sites deployment deliberately leaves external customer links and payment collection disabled. Activate these on the Express/PostgreSQL stack only after provider setup and end-to-end tests.
 
+
+## Stage 7 — WhatsApp infrastructure
+
+- Added official-template sender, consent checks, durable notification outbox, one-time queue claims, uncertain-send holds and signed delivery webhook handling.
+- Added queue/consent and provider-payload tests using test transport. No real message was sent.
+- WhatsApp stays off until an official account, approved templates, secrets, an operator-managed worker and end-to-end tests are configured. Full notification-management UI and inbound opt-out automation remain release work.
+

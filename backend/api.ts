@@ -7,7 +7,7 @@ const now=()=>new Date().toISOString();
 export const digest=async(token:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(v=>v.toString(16).padStart(2,'0')).join('');
 function language(value:unknown){return languages.some(([code])=>code===value)?String(value):'en'}
 function assert(value:unknown,status:number,key:string):asserts value {if(!value)throw new HttpError(status,key)}
-export async function handleApi(req:Request,db:Database,identity:string|null,portalPhone:string|null=null,options:{portalEnabled?:boolean;paymentsEnabled?:boolean}={}){
+export async function handleApi(req:Request,db:Database,identity:string|null,portalPhone:string|null=null,options:{portalEnabled?:boolean;paymentsEnabled?:boolean;whatsappEnabled?:boolean}={}){
  try {
  const url=new URL(req.url),path=url.pathname,method=req.method;
  if(method!=='GET'){
@@ -31,7 +31,7 @@ export async function handleApi(req:Request,db:Database,identity:string|null,por
  const limit=await db.one('SELECT hits FROM request_limits WHERE bucket=?',[bucket]);assert(limit&&limit.hits<=180,429,'rateLimited');
  const shop=await db.one('SELECT * FROM shops WHERE owner=?',[identity]);
  if(path==='/api/state'&&method==='GET'){
- return json({shop,identity,customers:shop?await db.all('SELECT c.*,COALESCE(SUM(l.delta),0) AS balance,MAX(l.created_at) AS last_activity FROM customers c LEFT JOIN ledger_entries l ON l.customer_id=c.id AND l.shop_id=c.shop_id WHERE c.shop_id=? GROUP BY c.id ORDER BY c.name',[shop.id]):[],entries:shop?await db.all('SELECT l.*,c.name,c.phone FROM ledger_entries l JOIN customers c ON c.id=l.customer_id WHERE l.shop_id=? ORDER BY l.created_at DESC,l.id DESC',[shop.id]):[],payments:shop&&options.paymentsEnabled?await db.all('SELECT p.*,c.name FROM payments p JOIN customers c ON c.id=p.customer_id WHERE p.shop_id=? ORDER BY p.created_at DESC',[shop.id]):[],integrations:{payments:!!options.paymentsEnabled,whatsapp:false,otp:!!options.portalEnabled}});
+ return json({shop,identity,customers:shop?await db.all('SELECT c.*,COALESCE(SUM(l.delta),0) AS balance,MAX(l.created_at) AS last_activity FROM customers c LEFT JOIN ledger_entries l ON l.customer_id=c.id AND l.shop_id=c.shop_id WHERE c.shop_id=? GROUP BY c.id ORDER BY c.name',[shop.id]):[],entries:shop?await db.all('SELECT l.*,c.name,c.phone FROM ledger_entries l JOIN customers c ON c.id=l.customer_id WHERE l.shop_id=? ORDER BY l.created_at DESC,l.id DESC',[shop.id]):[],payments:shop&&options.paymentsEnabled?await db.all('SELECT p.*,c.name FROM payments p JOIN customers c ON c.id=p.customer_id WHERE p.shop_id=? ORDER BY p.created_at DESC',[shop.id]):[],integrations:{payments:!!options.paymentsEnabled,whatsapp:!!options.whatsappEnabled,otp:!!options.portalEnabled}});
  }
  if(path==='/api/shop'&&(method==='POST'||method==='PUT')){
   const name=textField(body.name,80),mobile=phone(body.phone),lang=language(body.language);
@@ -58,7 +58,7 @@ export async function handleApi(req:Request,db:Database,identity:string|null,por
   const note=typeof body.note==='string'?body.note.trim():'';assert(note.length<=300,400,'fieldInvalid');
   const prior=await db.one('SELECT * FROM ledger_entries WHERE shop_id=? AND idempotency=?',[shop.id,body.idempotency]);
   if(prior){assert(prior.customer_id===customer.id&&Number(prior.delta)===delta&&prior.note===note&&prior.kind===body.kind&&prior.reverses===reverses,409,'duplicateConflict');return json(prior)}
-  const entry=id();await db.run('INSERT INTO ledger_entries(id,shop_id,customer_id,kind,amount,delta,note,created_at,idempotency,reverses) VALUES(?,?,?,?,?,?,?,?,?,?)',[entry,shop.id,customer.id,body.kind,amount,delta,note,now(),body.idempotency,reverses]);return json({id:entry},201);
+  const entry=id();await db.run('INSERT INTO ledger_entries(id,shop_id,customer_id,kind,amount,delta,note,created_at,idempotency,reverses) VALUES(?,?,?,?,?,?,?,?,?,?)',[entry,shop.id,customer.id,body.kind,amount,delta,note,now(),body.idempotency,reverses]);if(options.whatsappEnabled&&body.kind!=='reversal'){const target=await db.one('SELECT consent FROM customers WHERE id=?',[customer.id]);if(target?.consent===1)await db.run('INSERT INTO notifications(id,shop_id,customer_id,kind,amount,idempotency,created_at) VALUES(?,?,?,?,?,?,?)',[id(),shop.id,customer.id,body.kind,amount,'ledger-'+entry,now()])}return json({id:entry},201);
  }
  if(path==='/api/portal-links'&&method==='POST'){
   const customer=await db.one('SELECT id FROM customers WHERE id=? AND shop_id=?',[body.customer_id,shop.id]);assert(customer,404,'notFound');
@@ -70,6 +70,8 @@ export async function handleApi(req:Request,db:Database,identity:string|null,por
   return json({url:url.origin+'/portal#'+token,expires_at:expires});
  }
  if(path==='/api/disputes'&&method==='GET')return json(await db.all('SELECT d.*,c.name FROM disputes d JOIN customers c ON c.id=d.customer_id WHERE d.shop_id=? ORDER BY d.created_at DESC',[shop.id]));
+ if(path==='/api/notifications'&&method==='GET')return json(await db.all('SELECT n.*,c.name FROM notifications n JOIN customers c ON c.id=n.customer_id WHERE n.shop_id=? ORDER BY n.created_at DESC',[shop.id]));
+ if(path==='/api/reminders'&&method==='POST'&&options.whatsappEnabled){const target=await db.one('SELECT c.*,COALESCE(SUM(e.delta),0) AS balance FROM customers c LEFT JOIN ledger_entries e ON e.customer_id=c.id WHERE c.id=? AND c.shop_id=? GROUP BY c.id',[body.customer_id,shop.id]);assert(target,404,'notFound');assert(target.consent===1,409,'consentRequired');assert(Number(target.balance)>0,409,'noDue');assert(typeof body.idempotency==='string'&&/^[\w-]{16,80}$/.test(body.idempotency),400,'invalidRequest');await db.run('INSERT INTO notifications(id,shop_id,customer_id,kind,amount,idempotency,created_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(shop_id,idempotency) DO NOTHING',[id(),shop.id,target.id,'reminder',Number(target.balance),body.idempotency,now()]);return json({ok:true},202)}
  if(path==='/api/payments'||path==='/api/reminders')throw new HttpError(503,'providerNotConfigured');
  throw new HttpError(404,'notFound');
  } catch(error:any){
