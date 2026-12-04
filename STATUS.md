@@ -10,3 +10,13 @@
 - Next: merchant UI and Android navigation; database and ledger tests; customer portal; configuration gates; deployment.
 
 This file is updated with actual validation results at subsequent stages.
+
+## Stage 2 — Merchant interface and Android client
+
+- Built the responsive merchant dashboard, customers, transactions, statements, reports and settings.
+- Add Udhaar now accepts a new customer's name and mobile number inside the same flow; saved customers are selectable with their due amount.
+- Financial actions have a separate confirmation and preserve the ledger history.
+- Added the native Expo Android source with language selection, provider-backed OTP entry, shop/customer creation, dues, udhaar, manual repayments, reports and SecureStore sessions.
+- Browser QA on a local in-memory database: shop creation, customer creation, ₹1,250.50 udhaar and ₹250.50 repayment produced ₹1,000 due. A 360px viewport had no horizontal page overflow.
+- Web TypeScript and production build passed. Android TypeScript passed; Expo compatibility alignment and bundle verification follow.
+- No Android emulator/device is connected; an installed Android app or APK has not yet been verified.

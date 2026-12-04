@@ -170,5 +170,17 @@
   "returnHome": "Return to overview",
   "confirmation": "Confirmation",
   "languageSaved": "Language updated",
-  "disputeSent": "Dispute submitted"
+  "disputeSent": "Dispute submitted",
+  "existingCustomer": "Saved customer",
+  "newCustomer": "New customer",
+  "customerSavedHint": "Their name and mobile number will be saved with this udhaar. Next time, just select the saved customer.",
+  "customerAndEntrySaved": "We’ll save this customer and their udhaar together. Check the name, number and amount before confirming.",
+  "otp": "Verification code",
+  "sendOtp": "Send verification code",
+  "verify": "Verify",
+  "otpFailed": "Verification failed. Check the code and try again.",
+  "apiUrl": "Backend URL",
+  "connectBackend": "Connect your backend to use the Android app.",
+  "refresh": "Refresh",
+  "sessionExpired": "Your session has expired. Please sign in again."
 }
