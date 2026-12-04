@@ -20,3 +20,11 @@ This file is updated with actual validation results at subsequent stages.
 - Browser QA on a local in-memory database: shop creation, customer creation, ₹1,250.50 udhaar and ₹250.50 repayment produced ₹1,000 due. A 360px viewport had no horizontal page overflow.
 - Web TypeScript and production build passed. Android TypeScript passed; Expo compatibility alignment and bundle verification follow.
 - No Android emulator/device is connected; an installed Android app or APK has not yet been verified.
+
+## Stage 3 — Backend, database and isolation
+
+- Added Express/Supabase identity adapter, PostgreSQL migrations with forced RLS, private Sites/D1 adapter and persistent API rate limits.
+- Fourteen tests passed, including real PostgreSQL execution in PGlite: RLS blocks another owner, immutable ledger triggers reject edits/deletes, and overpayments fail.
+- Android dependency compatibility was aligned with Expo SDK 55. TypeScript passed; Metro produced the Android Hermes bundle. No device execution or APK claim.
+- PostgreSQL hosting, SMS provider configuration and real-device QA remain external setup tasks.
+
