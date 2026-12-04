@@ -202,5 +202,7 @@
   "revokeLink": "Revoke customer links",
   "linkRevoked": "Customer links revoked",
   "enabled": "Configured",
-  "paymentHistory": "Payment history"
+  "paymentHistory": "Payment history",
+  "entriesCount_one": "{{count}} entry",
+  "entriesCount_other": "{{count}} entries"
 }

@@ -45,3 +45,13 @@ This file is updated with actual validation results at subsequent stages.
 - Added queue/consent and provider-payload tests using test transport. No real message was sent.
 - WhatsApp stays off until an official account, approved templates, secrets, an operator-managed worker and end-to-end tests are configured. Full notification-management UI and inbound opt-out automation remain release work.
 
+
+## Stage 8 — Verification and release preparation
+
+- All eight language files now have complete key coverage; English fallback and locale-aware amounts/dates are retained. Independent native-speaker review is still required.
+- Updated native toolchain to current Expo SDK 58, aligned all dependencies, and applied a compatible minimatch patch override for the fingerprint toolchain.
+- Web production build, 21 automated tests, strict translation coverage, Android TypeScript, Expo compatibility and Android Hermes export passed. Both root and Android npm audits report zero vulnerabilities.
+- Browser verified customer selection by saved name/number/due, new name and mobile fields before the udhaar amount, Hindi switching, and the earlier 360px balance/ledger flow.
+- Added setup, restricted database-role grants, provider activation, release-build, API and verification documentation.
+- No native-device execution, signed APK/AAB, real SMS/payment/message, refund workflow or public release is claimed. See docs/OPERATIONS.md for exact remaining work.
+

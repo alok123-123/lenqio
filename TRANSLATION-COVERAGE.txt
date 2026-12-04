@@ -1,0 +1,8 @@
+Translation coverage (unreviewed; English fallback enabled)
+hi: 206/206; missing: 
+ta: 206/206; missing: 
+te: 206/206; missing: 
+kn: 206/206; missing: 
+ml: 206/206; missing: 
+mr: 206/206; missing: 
+bn: 206/206; missing: 

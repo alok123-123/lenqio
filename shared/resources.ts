@@ -1,0 +1,2 @@
+import en from './locales/en.json';import hi from './locales/hi.json';import ta from './locales/ta.json';import te from './locales/te.json';import kn from './locales/kn.json';import ml from './locales/ml.json';import mr from './locales/mr.json';import bn from './locales/bn.json';
+export const resources=Object.fromEntries(Object.entries({en,hi,ta,te,kn,ml,mr,bn}).map(([code,translation])=>[code,{translation}]));

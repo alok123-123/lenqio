@@ -21,7 +21,7 @@ All amounts are integer paise. Ledger entries are append-only; corrections add a
 
 Node 24 LTS is used in this workspace. Run `npm ci`, `npm test`, `npm run build`, and `npm run check:translations`. See `docs/OPERATIONS.md` for local preview, PostgreSQL, mobile and release setup.
 
-Translations currently have explicit English fallback. `npm run check:translations -- --strict` rejects incomplete language resources. Native-speaker review is required before a multilingual public release.
+All eight language resources have complete key coverage with explicit English fallback. `npm run check:translations -- --strict` rejects incomplete language resources. Independent native-speaker review is still required before a multilingual public release.
 
 ## Services
 
