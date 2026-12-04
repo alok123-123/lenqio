@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2022","lib":["ES2023","DOM"],"module":"ESNext","moduleResolution":"bundler","jsx":"react-jsx","strict":true,"skipLibCheck":true,"allowImportingTsExtensions":true,"resolveJsonModule":true,"esModuleInterop":true,"types":["node"]},"include":["web","shared","backend","tests","vite.config.ts"]}
